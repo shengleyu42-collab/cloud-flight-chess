@@ -47,3 +47,59 @@ assert.equal(r.planes[0][0],17)
 round(12);act(0);act(r.choices.findIndex(m=>m.back));act(r.choices.findIndex(m=>m.skip))
 assert.equal(r.turn,0);assert.equal(r.special,false)
 
+function reset(){
+ Object.assign(r,create())
+ r.planes.forEach(f=>f.fill(-1))
+ raw=5
+}
+function swap(){
+ reset();round(14);choose(1,0)
+ assert.equal(r.ports[1][0],0)
+}
+swap()
+round(3);r.event.side=1;r.planes[1][1]=0
+assert.ok(!options(r,0,5).some(m=>m.owner===1),'交换飞机不能违反原色方禁止叠层')
+r.planes[1][1]=1
+assert.ok(options(r,0,5).some(m=>m.owner===1))
+round(7);act('roll');assert.ok(!r.choices.some(m=>m.owner===1))
+round(13);act('roll');assert.ok(r.choices.some(m=>m.owner===1))
+r.planes[0][1]=21;round(11);choose(1,0)
+assert.equal(r.ports[1][0],1);assert.equal(r.planes[1][0],8)
+round(15);r.event.side=1;r.planes[0][0]=16;r.ports[0][0]=0
+act('roll');act(0);assert.equal(r.planes[0][0],-1);assert.equal(r.planes[1][0],-1)
+function ride(kind,d=1,start=10){
+ reset();r.planes[0][0]=start;r.planes[1][0]=d
+ round(12);choose(1);round(kind);r.turn=1;raw=3
+}
+ride(2);r.event.side=1;act('roll');act(0);assert.equal(r.planes[0][0],13)
+ride(3,1,11);r.planes[0][1]=18;act('roll');act(0);assert.equal(r.planes[0][0],11)
+ride(7);act('roll');act(0);assert.equal(r.planes[0][0],11)
+ride(10);r.event.side=2;r.planes[2][0]=38;act('roll');act(0);assert.equal(r.planes[2][0],37)
+ride(15);r.event.side=2;r.planes[2][0]=38;r.planes[3][0]=27
+act('roll');act(0);assert.equal(r.planes[0][0],-1);assert.equal(r.planes[2][0],-1);assert.equal(r.planes[3][0],27)
+ride(13);act('roll');act(0);assert.equal(r.planes[0][0],16);assert.equal(r.turn,2)
+ride(6);act('roll');act(0);assert.equal(r.planes[0][0],16);assert.equal(r.turn,1)
+ride(9);r.rules.hit=false;r.planes[2][0]=38;act('roll');act(0);assert.equal(r.planes[2][0],38)
+
+
+swap();round(1)
+assert.ok(!options(r,0,5).some(m=>m.owner===1))
+assert.ok(options(r,1,5).some(m=>m.owner===0))
+ride(0,56);raw=4;r.planes[2][0]=38
+act('roll');act(0)
+assert.equal(r.planes[0][0],10)
+assert.equal(r.planes[2][0],-1,'反弹净位移为零时仍应沿途撞机')
+ride(5,9);r.event.side=1;raw=5;act('roll')
+act(r.choices.findIndex(m=>m.to===9))
+assert.equal(r.planes[0][0],19)
+ride(8,50);r.bonus=true;r.choices=options(r,1,0);act(0)
+assert.equal(r.planes[0][0],18)
+ride(8,50,50);r.planes[0]=[50,58,58,58];r.bonus=true;r.choices=options(r,1,0);act(0)
+assert.equal(r.winner,0)
+ride(8);r.bonus=true;r.choices=options(r,1,0);act(1)
+assert.equal(r.planes[0][0],48)
+ride(1);r.event.side=1;raw=5;act('roll');assert.ok(r.choices.every(m=>m.to!==0))
+ride(15,1,24);r.event.side=0;r.planes[0][1]=17
+act('roll');act(0)
+assert.equal(r.planes[1][0],-1);assert.equal(r.planes[0][0],27)
+

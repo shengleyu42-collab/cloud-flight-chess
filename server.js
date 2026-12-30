@@ -102,42 +102,46 @@ function strike(r,p,ids,x,messages){
  }
  return revenge
 }
-function follow(r,q,delta,messages){
+function follow(r,q,legs,messages){
  for(const link of r.links||[]){
  const {p,i}=link
  if(link.q!==q)continue
  const team=r.planes[p],start=team[i]
  if(start<0||start===58)continue
- let dir=Math.sign(delta)
  const path=[]
- for(let n=0,x=start;n<Math.abs(delta);n++){
+ let x=start
+ for(const delta of legs){
+ let dir=Math.sign(delta)
+ for(let n=0;n<Math.abs(delta);n++){
  if(x===58)dir=-1
  if(x===0&&dir<0)break
  x+=dir;path.push(x)
  }
+ }
  if(!path.length)continue
  const dest=path.at(-1)
  if(affected(r,p,3)&&dest!==58&&team.some((d,j)=>j!==i&&d===dest))continue
- messages.push(planeName(p,i)+'搭顺风车'+(delta>0?'前进':'后退')+path.length+' 格')
+ messages.push(planeName(p,i)+'搭顺风车')
  for(const x of path){
  team[i]=x
  if(strike(r,p,[i],x,messages))break
  }
+ if(team[i]>=0)messages.push(planeName(p,i)+(dest===58?'抵达终点':'到达第 '+dest+' 格'))
  }
 }
 
 function options(r,p,n,lift=n){
  const team=r.planes[p],moves=[]
  const leader=Math.max(0,...team.filter(d=>d<58))
- function add(ids,to,action,landing){
+ function add(ids,to,action,landing,bounce){
  const label=ids.map(i=>i+1).join('+')+' 号'+(ids.length>1?'编队':'')+action
- moves.push({ids,to,label,landing})
+ moves.push({ids,to,label,landing,bounce})
  }
  team.forEach((d,i)=>{
  if(d===58)return
  if(r.bonus)return add([i],58,'直达终点')
  if(!n||d<0&&airport(r,p,i)!==p)return
- let x,action,landing
+ let x,action,landing,bounce
  if(d<0){
  if(affected(r,p,1)||!r.rules.lift.includes(String(lift)))return
  x=0;action='起飞'
@@ -148,7 +152,7 @@ function options(r,p,n,lift=n){
  x=d+delta
  action=delta>0?'前进 '+n:'后退 '+n
  if(x<0){x=0;action='退到起点'}
- if(x>58){x=116-x;action='反弹至 '+x}
+ if(x>58){bounce=true;x=116-x;action='反弹至 '+x}
  if(x===58)action='抵达终点'
  if(r.rules.jump&&!affected(r,p,2)&&x>0&&x<52&&x%4===0&&(delta<0||x<48)){
  landing=x
@@ -159,12 +163,12 @@ function options(r,p,n,lift=n){
  const group=team.flatMap((v,j)=>v===d?[j]:[])
  const occupied=affected(r,p,3)&&x!==58&&team.some((v,j)=>v===x&&j!==i)
  if(occupied&&x!==d)return
- if(!occupied)add([i],x,action,landing)
- if(d>=0&&group.length>1&&i===group[0])add(group,x,action,landing)
+ if(!occupied)add([i],x,action,landing,bounce)
+ if(d>=0&&group.length>1&&i===group[0])add(group,x,action,landing,bounce)
  })
  if(!r.bonus&&!affected(r,p,1)&&r.rules.lift.includes(String(lift))){
  r.planes.forEach((fleet,q)=>fleet.forEach((d,i)=>{
- if(q!==p&&d<0&&airport(r,q,i)===p)
+ if(q!==p&&d<0&&airport(r,q,i)===p&&!(affected(r,q,3)&&fleet.includes(0)))
  moves.push({ids:[i],to:0,owner:q,label:'放飞'+planeName(q,i)})
  }))
  }
@@ -201,7 +205,7 @@ function step(r,p,a){
  r.choices=options(r,p,n,r.event.kind===13?raw:n)
  note(r,name+(extra?'连投':'掷出')+raw+(raw!==n?' → '+n:'')+(r.choices.length?'':'，无法移动'))
  }else if(Number.isInteger(a)&&r.choices[a]&&(!r.rolled||Date.now()>=r.rolled.until)){
- const {ids,to,label,landing,owner=p}=r.choices[a]
+ const {ids,to,label,landing,bounce,owner=p}=r.choices[a]
  const start=r.planes[owner][ids[0]],messages=[name+label]
  for(const i of ids){
  r.planes[owner][i]=to
@@ -211,7 +215,8 @@ function step(r,p,a){
  for(const x of landing===undefined?[to]:[landing,to]){
  if(strike(r,owner,ids,x,messages)){reached=x;break}
  }
- if(start>=0&&!r.bonus)follow(r,owner,reached-start,messages)
+ const legs=bounce?[58-start,reached-58]:[reached-Math.max(0,start)]
+ follow(r,owner,legs,messages)
  note(r,messages.join('，'))
  r.choices=[]
  if(team.every(d=>d===58))r.winner=p

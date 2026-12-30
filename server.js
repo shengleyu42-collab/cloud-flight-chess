@@ -15,7 +15,7 @@ function beginRound(r){
  r.choices=[]
 }
 function init(r){
- Object.assign(r,{planes:four(()=>Array(r.rules.n).fill(-1)),round:0,winner:-1,log:[],due:Date.now()+1500})
+ Object.assign(r,{planes:four(()=>Array(r.rules.n).fill(-1)),round:0,winner:-1,rolled:null,log:[],due:Date.now()+1500})
  beginRound(r)
 }
 const affected=(r,p,k)=>r.event.kind===k&&r.event.side===p
@@ -178,7 +178,7 @@ if(require.main===module||process.env.FLIGHT_START==="1"){
  let body=''
  for await(const chunk of req){body+=chunk;if(body.length>1024)return res.writeHead(413).end()}
  res.setHeader('Content-Type','application/json')
- res.end(JSON.stringify(play(JSON.parse(body))))
+ res.end(JSON.stringify({...play(JSON.parse(body)),serverTime:Date.now()}))
  }catch(e){res.writeHead(400).end(e.message)}
  }).listen(18479,'127.0.0.1')
 }

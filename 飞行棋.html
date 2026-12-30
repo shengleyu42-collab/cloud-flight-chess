@@ -166,7 +166,7 @@ function returnToLobby(){
  if(location.hash)history.replaceState(null,'','/')
  preview()
 }
-async function request(action,extra={}){
+async function request(action,extra={},retry=true){
  if(busy){if(action!==undefined&&state&&pending?.action!=='leave')pending={action,rev:state.rev};return}
  clearTimeout(timer);busy=true
  try{
@@ -180,8 +180,14 @@ async function request(action,extra={}){
  if(res.status===400){entry=null;saveSeat(null);state=null;cache='';$('game').hidden=true;$('lobby').hidden=false;preview();$('err').textContent=await res.text();return}
  if(!res.ok)throw Error()
  if(action==='leave'){returnToLobby();$('err').textContent='';return}
+ const previous=state
  state=await res.json()
- if(typeof state.serverTime==='number'){serverOffset=state.serverTime-Date.now();delete state.serverTime}
+ if(typeof state.serverTime==='number'){
+ const offset=state.serverTime-Date.now()
+ const sameRoll=state.rolled&&previous?.code===state.code&&previous.rolled?.until===state.rolled.until
+ serverOffset=sameRoll?Math.max(serverOffset,offset):offset
+ delete state.serverTime
+ }
  entry=null
  if((action==='create'||action==='join')&&location.hash)history.replaceState(null,'','/#'+state.code)
  $('err').textContent=saveSeat(state)?'':'浏览器无法保存座位，刷新后需重新加入。'
@@ -193,13 +199,15 @@ async function request(action,extra={}){
  }else if(action==='resume'){
  $('err').textContent='暂时无法恢复座位，正在重试…'
  timer=setTimeout(()=>request('resume',extra),1500)
+ }else if(retry&&state&&(action==='roll'||Number.isInteger(action))&&pending?.action!=='leave'){
+ pending={action,rev:state.rev,retry:false}
  }else $('err').textContent='连接失败，请检查网络或联机服务。'
  }
  finally{
  busy=false
  const q=pending;pending=null
  if(state){
- if(q&&(q.rev===state.rev||q.action==='leave'))request(q.action)
+ if(q&&(q.rev===state.rev||q.action==='leave'))return request(q.action,{},q.retry)
  else if(!document.hidden)timer=setTimeout(()=>request(),450)
  }
  }

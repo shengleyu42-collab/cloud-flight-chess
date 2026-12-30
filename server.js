@@ -2,20 +2,26 @@ const http=require('node:http'), crypto=require('node:crypto'),fs=require('node:
 const colors=['红','蓝','绿','黄'],rooms=new Map()
 const four=f=>Array.from({length:4},(_,i)=>f(i))
 const active=(r,p)=>!!r.seats[p]&&Date.now()-r.seats[p].time<15000
-const titles=['平静天空','禁飞','没有门了','鸭梨很大','风暴天气','老司机带带我','疯狂时刻','有点丧','运气大爆发','大脚怪','不幸中的万幸']
+const titles=['平静天空','禁飞','没有门了','鸭梨很大','风暴天气','老司机带带我','疯狂时刻','有点丧','运气大爆发','大脚怪','不幸中的万幸','拿来吧你','顺风车','御风而行','偷梁换柱','荣了']
 function beginRound(r){
- const kind=Math.max(0,crypto.randomInt(20)-9)
- const side=[1,2,3,5,9,10].includes(kind)?crypto.randomInt(4):-1
+ const kind=Math.max(0,crypto.randomInt(25)-9)
+ const side=[1,2,3,5,9,10,11,12,14,15].includes(kind)?crypto.randomInt(4):-1
  r.event={kind,side,title:titles[kind],dirs:four(()=>kind===4&&crypto.randomInt(2)?-1:1)}
  r.round++
  r.last=0
  r.rolls=four(()=>null)
  r.turn=0
  r.bonus=false
- r.choices=[]
+ r.ports??=four(p=>Array(r.rules.n).fill(p))
+ r.links=(r.links||[]).filter(l=>l.end>=r.round)
+ r.selected=null
+ r.choices=[11,12,14].includes(kind)?specials(r):[]
+ r.special=r.choices.length>0
+ if(r.special)r.turn=side
+ else if([11,12,14].includes(kind))note(r,titles[kind]+' · 没有符合条件的飞机')
 }
 function init(r){
- Object.assign(r,{planes:four(()=>Array(r.rules.n).fill(-1)),round:0,winner:-1,rolled:null,log:[],due:Date.now()+1500})
+ Object.assign(r,{links:[],ports:four(p=>Array(r.rules.n).fill(p)),planes:four(()=>Array(r.rules.n).fill(-1)),round:0,winner:-1,rolled:null,log:[],due:Date.now()+1500})
  beginRound(r)
 }
 const affected=(r,p,k)=>r.event.kind===k&&r.event.side===p
@@ -36,7 +42,91 @@ function enemies(r,p,x){
  })
  return hits
 }
-function options(r,p,n){
+const airport=(r,p,i)=>r.ports?.[p][i]??p
+const planeName=(p,i)=>colors[p]+(i+1)+' 号'
+function specials(r,i){
+ const {kind,side:p}=r.event,choices=[]
+ if(kind===12)colors.forEach((c,q)=>{if(p!==q)choices.push({ids:[],q,label:"跟随"+c+"方"})})
+ else r.planes.forEach((fleet,q)=>fleet.forEach((d,j)=>{
+ if(q===p||kind===14&&(d!==-1||airport(r,q,j)!==q))return
+ const label=planeName(q,j)+(d<0?' · 机场':d===58?' · 终点':d>=52?' · 冲刺 '+(d-51):' · '+d+' 格')
+ choices.push({ids:[],q,j,label})
+ }))
+ if(!choices.length)return []
+ if(i===undefined){
+ choices.length=0
+ r.planes[p].forEach((d,id)=>{
+ if(kind===14?d===-1&&airport(r,p,id)===p:d>=0&&d<(kind===11?52:58))
+ choices.push({ids:[id],label:planeName(p,id)+(d<0?' · 机场':' · '+d+' 格')})
+ })
+ if(!choices.length)return []
+ }else choices.push({ids:[],back:true,label:'重新选择'})
+ choices.push({ids:[],skip:true,label:'放弃事件'})
+ return choices
+}
+function specialStep(r,p,m){
+ const {kind,title}=r.event
+ if(m.back||m.ids.length){
+ r.selected=m.ids[0]??null
+ r.choices=specials(r,r.selected??undefined)
+ return
+ }
+ if(m.skip)note(r,colors[p]+'方放弃'+title)
+ else{
+ const i=r.selected,{q,j}=m
+ if(kind===11){
+ r.planes[q][j]=(r.planes[p][i]+13*(p-q)+52)%52
+ r.ports[q][j]=q
+ r.planes[p][i]=-1
+ }else if(kind===12){
+ r.links=r.links.filter(l=>l.p!==p||l.i!==i)
+ r.links.push({p,i,q,end:r.round+1})
+ }else{
+ r.ports[p][i]=q;r.ports[q][j]=p
+ }
+ note(r,title+' · '+planeName(p,i)+(kind===12?' 跟随'+colors[q]+'方':(kind===11?' 拉来':' 交换了 ')+planeName(q,j)))
+ }
+ r.selected=null;r.special=false;r.turn=0;r.choices=[]
+}
+function strike(r,p,ids,x,messages){
+ let revenge=false
+ for(const [q,i] of enemies(r,p,x)){
+ const save=affected(r,q,10),atStart=r.planes[q][i]===0
+ r.planes[q][i]=save?Math.max(0,r.planes[q][i]-1):-1
+ messages.push(planeName(q,i)+(!save?'回机场':atStart?'原地保留':'后退一格'))
+ if(affected(r,q,15))revenge=true
+ }
+ if(revenge){
+ for(const i of ids)r.planes[p][i]=-1
+ messages.push('荣了！'+colors[p]+'方撞击飞机也回机场')
+ }
+ return revenge
+}
+function follow(r,q,delta,messages){
+ for(const link of r.links||[]){
+ const {p,i}=link
+ if(link.q!==q)continue
+ const team=r.planes[p],start=team[i]
+ if(start<0||start===58)continue
+ let dir=Math.sign(delta)
+ const path=[]
+ for(let n=0,x=start;n<Math.abs(delta);n++){
+ if(x===58)dir=-1
+ if(x===0&&dir<0)break
+ x+=dir;path.push(x)
+ }
+ if(!path.length)continue
+ const dest=path.at(-1)
+ if(affected(r,p,3)&&dest!==58&&team.some((d,j)=>j!==i&&d===dest))continue
+ messages.push(planeName(p,i)+'搭顺风车'+(delta>0?'前进':'后退')+path.length+' 格')
+ for(const x of path){
+ team[i]=x
+ if(strike(r,p,[i],x,messages))break
+ }
+ }
+}
+
+function options(r,p,n,lift=n){
  const team=r.planes[p],moves=[]
  const leader=Math.max(0,...team.filter(d=>d<58))
  function add(ids,to,action,landing){
@@ -46,10 +136,10 @@ function options(r,p,n){
  team.forEach((d,i)=>{
  if(d===58)return
  if(r.bonus)return add([i],58,'直达终点')
- if(!n)return
+ if(!n||d<0&&airport(r,p,i)!==p)return
  let x,action,landing
  if(d<0){
- if(affected(r,p,1)||!r.rules.lift.includes(String(n)))return
+ if(affected(r,p,1)||!r.rules.lift.includes(String(lift)))return
  x=0;action='起飞'
  if(affected(r,p,5)&&leader>0)add([i],leader,'起飞跟队')
  }else{
@@ -72,6 +162,12 @@ function options(r,p,n){
  if(!occupied)add([i],x,action,landing)
  if(d>=0&&group.length>1&&i===group[0])add(group,x,action,landing)
  })
+ if(!r.bonus&&!affected(r,p,1)&&r.rules.lift.includes(String(lift))){
+ r.planes.forEach((fleet,q)=>fleet.forEach((d,i)=>{
+ if(q!==p&&d<0&&airport(r,q,i)===p)
+ moves.push({ids:[i],to:0,owner:q,label:'放飞'+planeName(q,i)})
+ }))
+ }
  return moves
 }
 function note(r,msg){r.log=[msg,...r.log.slice(0,4)]}
@@ -90,26 +186,36 @@ function advance(r,p){
 function step(r,p,a){
  if(p!==r.turn||r.winner>=0||(r.rolled&&Date.now()<r.rolled.until))return
  const team=r.planes[p],name=colors[p]+'方'
+ if(r.special){
+ if(!Number.isInteger(a)||!r.choices[a])return
+ specialStep(r,p,r.choices[a])
+ r.rev++;r.due=Date.now()+1000
+ return
+ }
  if(!r.choices.length&&a==='roll'){
  const raw=r.last=dice(r.event.kind)
  r.rolled={player:p,value:raw,until:Date.now()+2000}
- const n=r.event.kind===7?Math.floor(raw/2):raw
+ const n=r.event.kind===7?Math.floor(raw/2):r.event.kind===13?2*raw:raw
  const extra=r.rolls[p]!==null
  if(!extra)r.rolls[p]=raw
- r.choices=options(r,p,n)
+ r.choices=options(r,p,n,r.event.kind===13?raw:n)
  note(r,name+(extra?'连投':'掷出')+raw+(raw!==n?' → '+n:'')+(r.choices.length?'':'，无法移动'))
  }else if(Number.isInteger(a)&&r.choices[a]&&(!r.rolled||Date.now()>=r.rolled.until)){
- const {ids,to,label,landing}=r.choices[a]
- for(const i of ids)team[i]=to
- let msg=name+label
- for(const position of landing===undefined?[to]:[landing,to])for(const [q,i] of enemies(r,p,position)){
- const save=affected(r,q,10),atStart=r.planes[q][i]===0
- r.planes[q][i]=save?Math.max(0,r.planes[q][i]-1):-1
- msg+='，'+colors[q]+(i+1)+' 号'+(!save?'回机场':atStart?'已在起点，原地保留':'后退一格')
+ const {ids,to,label,landing,owner=p}=r.choices[a]
+ const start=r.planes[owner][ids[0]],messages=[name+label]
+ for(const i of ids){
+ r.planes[owner][i]=to
+ if(r.ports)r.ports[owner][i]=owner
  }
- note(r,msg)
+ let reached=to
+ for(const x of landing===undefined?[to]:[landing,to]){
+ if(strike(r,owner,ids,x,messages)){reached=x;break}
+ }
+ if(start>=0&&!r.bonus)follow(r,owner,reached-start,messages)
+ note(r,messages.join('，'))
  r.choices=[]
  if(team.every(d=>d===58))r.winner=p
+ else r.winner=r.planes.findIndex(f=>f.every(d=>d===58))
  }else return
  if(!r.choices.length&&r.winner<0)advance(r,p)
  r.rev++;r.due=Math.max(Date.now()+1000,r.rolled?.until||0)
@@ -118,7 +224,12 @@ function tick(r){
  const p=r.turn
  if(r.winner>=0||active(r,p)||Date.now()<r.due||!r.seats.some((_,i)=>active(r,i)))return
  if(!r.choices.length)return step(r,p,'roll')
- const scores=r.choices.map(({ids,to})=>{
+ if(r.special){
+ const valid=r.choices.filter(m=>!m.skip&&!m.back)
+ return step(r,p,crypto.randomInt(valid.length))
+ }
+ const scores=r.choices.map(({ids,to,owner})=>{
+ if(owner!==undefined)return 30
  const d=r.planes[p][ids[0]]
  if(r.bonus)return -d
  return (to===58?200:0)+enemies(r,p,to).length*100+(d<0?60:0)+(to-d)*ids.length

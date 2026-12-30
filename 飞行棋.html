@@ -12,7 +12,7 @@ main{width:min(1120px,95vw,calc(88vh + 364px));padding:14px 0}header,.row,label{
 #event{margin-top:12px;padding:11px 14px;border-radius:14px;background:#eaf2ff;color:#234985;font-size:14px}
 #event.special{background:#fff2d6;color:#77430c}
 #event b{display:block;font-size:16px}
-#moves{display:grid;grid-template-columns:1fr 1fr}
+#moves{max-height:32vh;overflow:auto;display:grid;grid-template-columns:1fr 1fr}
 #moves button{font-size:14px;padding:9px 2px}
 #moves .group{background:#194fac;color:white}
 #roster span{display:block;font-size:12px}
@@ -56,7 +56,7 @@ details li{margin-bottom:7px}
 <button id="roll" class="primary"></button><div id="moves"></div><div id="log"></div><hr><small id="rules"></small></section>
 <div id="err" role="alert"></div>
 <details><summary>玩法说明</summary>掷出指定点数后可从机场进入箭头格。按顺时针前进，绕完一圈进入自己的直道，抵达中央即完成，超出则反弹。四方各完成一次行动算一轮，原始点数为 6 可继续掷，连投沿用本轮事件。同格己方飞机可点击飞机单飞，或选下方编队按钮整队行动。机场、终点不编队。开启跳格时，落在同色外圈格自动跳 4 格一次，起飞和将越过直道入口时除外。开启撞机时，跳格前的落点和跳格后的落点均可撞回对手。最先全部抵达的一方获胜。切到后台或断线 15 秒后人机接管。回到前台时，若座位仍可用会自动恢复。</details>
-<details><summary>趣味事件 · 每轮 50% 触发</summary>每轮最多一个事件，以下各占 5%。指定一方的事件由四方等概率抽取，持续到本轮结束。<ol id="guide"></ol></details></aside></article></main>
+<details><summary>趣味事件 · 每轮 60% 触发</summary>每轮最多一个事件，无事件占 40%，以下各占 4%。指定一方的事件由四方等概率抽取，顺风车持续两轮，其余事件在本轮触发。<ol id="guide"></ol></details></aside></article></main>
 <script>
 const $=id=>document.getElementById(id),C=['#e54857','#3575ec','#089d7e','#e39a13'],names=['红','蓝','绿','黄']
 const range=n=>Array.from({length:n},(_,i)=>i)
@@ -74,7 +74,13 @@ const effects=[
 ['有点丧','全员点数减半向下取整，0 跳过，原骰 6 仍连投。'],
 ['运气大爆发','轮末首掷最大者任选一架未完成的飞机直达终点。并列随机抽一方。'],
 ['大脚怪','开启撞机时，可击落外圈落点及前后各一格的敌机。'],
-['不幸中的万幸','被击落仅后退一格，最多退至起点。']]
+['不幸中的万幸','被击落仅后退一格，最多退至起点。'],
+['拿来吧你','选己方外圈飞机回机场，将任意敌机拉到原格，包括机场、冲刺道和终点的飞机。'],
+['顺风车','选己方一架在途飞机跟随一个敌方阵营，从本轮起两轮。按实际位移跟随，含跳格，编队只算一次。沿途可撞机，大脚怪可波及相邻格。被击飞不跟随。'],
+['御风而行','全员移动点数翻倍，起飞和连投看原骰。掷 3 走 6 不连投。'],
+['偷梁换柱','双方各选一架在本方机场的飞机交换。由所在机场一方决定起飞，起飞后从原色起点出发，归原色方控制。'],
+['荣了','被撞回机场时，撞击的飞机或编队也全部回机场。']
+]
 $('guide').innerHTML=effects.slice(1).map(([t,d])=>'<li><b>'+t+'</b> '+d+'</li>').join('')
 let state,busy=false,pending,timer,cache='',serverOffset=0
 const gameTime=()=>Date.now()+serverOffset
@@ -91,15 +97,18 @@ function board(s){
  route.forEach((v,i)=>group(v,`<rect x="-18" y="-18" width="36" height="36" rx="10" fill="${C[i%4]}" opacity="${i%13?.74:1}"/>`+(i%13?'<circle r="3" fill="white"/>':label(['→','↓','←','↑'][i/13],24))))
  group([7,7],'<circle r="22" fill="#193963"/>'+label('★',24))
  const piles={}
+ const slots=[0,0,0,0]
  s.planes.forEach((f,p)=>f.forEach((d,i)=>{
  if(d===58)return
- const v=d<0?port(p,i):d<52?route[(d+13*p)%52]:rotate([d-51,7],p)
+ const host=s.ports?.[p][i]??p
+ const slot=d<0&&s.ports?.some((row,q)=>row.some(a=>a!==q))?slots[host]++:i
+ const v=d<0?port(host,slot%4):d<52?route[(d+13*p)%52]:rotate([d-51,7],p)
  ;(piles[v]??=[]).push({v,p,i,d})
  }))
  for(const pile of Object.values(piles))pile.forEach(({v,p,i,d},j)=>{
- const id=s.choices.findIndex(m=>m.ids.length===1&&m.ids[0]===i&&(d!==-1||m.to===0||s.bonus))
- const pick=s.turn===s.p&&s.p===p&&id>=0&&(!s.rolled||gameTime()>=s.rolled.until)
- const cols=Math.ceil(Math.sqrt(pile.length)),k=d<0?1.36:1/cols
+ const id=s.choices.findIndex(m=>(m.owner??s.p)===p&&m.ids.length===1&&m.ids[0]===i&&(s.special||d!==-1||m.to===0||s.bonus)||m.q===p&&m.j===i)
+ const pick=s.turn===s.p&&id>=0&&(!s.rolled||gameTime()>=s.rolled.until)
+ const cols=Math.ceil(Math.sqrt(pile.length)),k=d<0&&cols===1?1.36:1/cols
  const dx=(j%cols-(cols-1)/2)*36*k,dy=(Math.floor(j/cols)-(Math.ceil(pile.length/cols)-1)/2)*36*k
  group(v,`<g transform="translate(${dx} ${dy}) scale(${k})" ${pick?'class="pick" data-id="'+id+'"':''}><circle r="17" fill="white" stroke="${pick?'#142747':C[p]}" stroke-width="${pick?4:2}"/><path fill="${C[p]}" d="M0 -15 Q3 -14 3 -5 L14 3 V6 L3 3 L2 9 L6 12 V14 L0 12 L-6 14 V12 L-2 9 L-3 3 L-14 6 V3 L-3 -5 Q-3 -14 0 -15"/><circle cx="12" cy="11" r="8" fill="#173252"/><g transform="translate(12 11)">${label(i+1,11)}</g></g>`)
  })
@@ -125,13 +134,16 @@ function render(s){
  const e=s.event
  $('event').className=e.kind?'special':''
  $('event').innerHTML='<b>第 '+s.round+' 轮 · '+e.title+(e.side<0?'':' · '+names[e.side]+'方')+'</b>'+effects[e.kind][1]
+ for(const l of s.links||[])$('event').innerHTML+='<br>顺风车 · '+names[l.p]+(l.i+1)+' 号跟随'+names[l.q]+'方，至第 '+l.end+' 轮末'
+ if(s.special)$('event').innerHTML+='<br>'+names[s.turn]+'方'+(s.selected==null?'先选己方飞机':'已选 '+(s.selected+1)+' 号，请选'+(e.kind===12?'对方阵营':'对方飞机'))
  $('roster').innerHTML=C.map((c,i)=>`<div class="seat" style="border-color:${s.turn===i?c:'transparent'}"><b style="color:${c}">● ${names[i]}</b> ${i===s.p?'你':s.human[i]?'玩家':'人机'}　${s.planes[i].filter(x=>x===58).length}/${s.rules.n}<span>首掷 ${s.rolls[i]??'–'} ${e.kind===4?(e.dirs[i]>0?'↑ 前进':'↓ 后退'):''}</span></div>`).join('')
  let mine=s.p===s.turn,end=s.winner>=0,rolling=!!s.rolled&&gameTime()<s.rolled.until
- $('turn').textContent=end?names[s.winner]+'方获胜！':s.bonus?names[s.turn]+'方选直达飞机':mine?'轮到你了':names[s.turn]+'方行动中'
+ $('turn').textContent=end?names[s.winner]+'方获胜！':s.special?names[s.turn]+'方选择事件目标':s.bonus?names[s.turn]+'方选直达飞机':mine?'轮到你了':names[s.turn]+'方行动中'
  $('dice').textContent=s.rolled?names[s.rolled.player]+'方 '+s.rolled.value+' 点':'等待掷骰';
  $('dice').style.setProperty('--dice-color',s.rolled?C[s.rolled.player]:'#9eafc5')
  $('roll').textContent=end?'再来一局':!mine?'等待对方行动':s.choices.length?(s.bonus?'选择飞机直达终点':'请选择行动'):s.rolls[s.turn]!==null?'再掷一次':'掷骰子'
  $('roll').disabled=!end&&(!mine||s.choices.length>0||rolling)
+ $('moves').scrollTop=0
  $('moves').innerHTML=mine&&!rolling?s.choices.map((m,i)=>`<button class="${m.ids.length>1?'group':''}" data-id="${i}">${m.label}</button>`).join(''):''
  $('log').innerHTML=s.log.map(t=>'<div>'+t+'</div>').join('')
  const r=s.rules

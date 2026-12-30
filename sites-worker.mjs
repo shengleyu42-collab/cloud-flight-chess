@@ -191,7 +191,11 @@ export default {async fetch(request,env){
  const room=JSON.parse(row.state)
  if(Date.now()-room.seen>1800000){await db.prepare('DELETE FROM rooms WHERE code=? AND version=?').bind(row.code,row.version).run();if(creating)continue;throw Error('房间已过期')}
  rooms.set(row.code,room)
- if(!creating)tick(room)
+ if(!creating&&input.action!=='join'){
+ const seat=room.seats.find(seat=>seat&&seat.token===input.token)
+ if(seat)seat.time=Date.now()
+ tick(room)
+ }
  }
  const result=play(rooms,input)
  const data=JSON.stringify(rooms.get(result.code))

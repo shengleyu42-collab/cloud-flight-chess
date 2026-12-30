@@ -296,6 +296,6 @@ if(require.main===module||process.env.FLIGHT_START==="1"){
  res.setHeader('Content-Type','application/json')
  res.end(JSON.stringify({...play(JSON.parse(body)),serverTime:Date.now()}))
  }catch(e){res.writeHead(400).end(e.message)}
- }).listen(18479,'127.0.0.1')
+ }).listen(Number(process.env.PORT||18479),process.env.RENDER==='true'?'0.0.0.0':'127.0.0.1')
 }
 

@@ -92,7 +92,7 @@ function step(r,p,a){
  const team=r.planes[p],name=colors[p]+'方'
  if(!r.choices.length&&a==='roll'){
  const raw=r.last=dice(r.event.kind)
- r.rolled={player:p,value:raw,until:Date.now()+2500}
+ r.rolled={player:p,value:raw,until:Date.now()+2000}
  const n=r.event.kind===7?Math.floor(raw/2):raw
  const extra=r.rolls[p]!==null
  if(!extra)r.rolls[p]=raw

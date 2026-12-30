@@ -62,6 +62,15 @@ function specials(r,i){
  choices.push({ids:[],skip:true,label:'放弃事件'})
  return choices
 }
+function finishGroundedRides(r){
+ let message=''
+ if(r.links?.length)r.links=r.links.filter(({p,i})=>{
+ if(r.planes[p][i]>=0)return true
+ message+='，'+planeName(p,i)+'顺风车提前结束'
+ return false
+ })
+ return message
+}
 function specialStep(r,p,m){
  const {kind,title}=r.event
  if(m.back||m.ids.length){
@@ -82,7 +91,7 @@ function specialStep(r,p,m){
  }else{
  r.ports[p][i]=q;r.ports[q][j]=p
  }
- note(r,title+' · '+planeName(p,i)+(kind===12?' 跟随'+colors[q]+'方':(kind===11?' 拉来':' 交换了 ')+planeName(q,j)))
+ note(r,title+' · '+planeName(p,i)+(kind===12?' 跟随'+colors[q]+'方':(kind===11?' 拉来':' 交换了 ')+planeName(q,j))+finishGroundedRides(r))
  }
  r.selected=null;r.special=false;r.choices=[]
  nextTurn(r,p)
@@ -225,7 +234,8 @@ function step(r,p,a){
  }
  const legs=bounce?[58-start,reached-58]:[reached-Math.max(0,start)]
  follow(r,owner,legs,messages)
- note(r,messages.join('，'))
+ const ended=finishGroundedRides(r)
+ note(r,messages.join('，')+ended)
  r.choices=[]
  if(team.every(d=>d===58))r.winner=p
  else r.winner=r.planes.findIndex(f=>f.every(d=>d===58))

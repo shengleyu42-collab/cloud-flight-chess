@@ -175,3 +175,31 @@ for(const kind of [11,12,14])for(let p=0;p<4;p++){
  server.rooms.delete(code)
 }
 
+
+// 蓝方从第 1 格走到第 4 格，撞到外圈第 17 格的红机。
+ride(0,1,17)
+r.planes[0][1]=30
+r.links.push({p:0,i:1,q:2,end:r.round+1})
+act('roll');act(0)
+assert.equal(r.planes[0][0],-1)
+assert.equal(r.links.length,1)
+assert.equal(r.links[0].i,1)
+assert.match(r.log[0],/顺风车提前结束/)
+r.turn=0;raw=5;act('roll');act(0)
+assert.equal(r.planes[0][0],0)
+r.turn=1;raw=1;act('roll');act(0)
+assert.equal(r.planes[0][0],0)
+ride(9,1,18);r.event.side=1;act('roll');act(0)
+assert.equal(r.links.length,0)
+ride(10,1,17);act('roll');act(0)
+assert.equal(r.links.length,1)
+ride(15);r.event.side=2;r.planes[2][0]=38
+act('roll');act(0);assert.equal(r.links.length,0)
+ride(0,1,20);r.planes[0][1]=17;act('roll');act(0)
+assert.equal(r.planes[0][1],-1);assert.equal(r.links.length,1)
+ride(0);r.turn=2;r.planes[2][0]=37;act('roll');act(0)
+assert.equal(r.planes[1][0],-1);assert.equal(r.links.length,1)
+ride(0);r.event={kind:11,side:0,title:'拿来吧你',dirs:[1,1,1,1]}
+r.turn=0;act('roll');act(0);choose(1,0)
+assert.equal(r.links.length,0)
+

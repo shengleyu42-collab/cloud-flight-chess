@@ -15,10 +15,10 @@ function beginRound(r){
  r.ports??=four(p=>Array(r.rules.n).fill(p))
  r.links=(r.links||[]).filter(l=>l.end>=r.round)
  r.selected=null
- r.choices=[11,12,14].includes(kind)?specials(r):[]
+ r.choices=[11,14].includes(kind)?specials(r):[]
  r.special=r.choices.length>0
  if(r.special)r.turn=side
- else if([11,12,14].includes(kind))note(r,titles[kind]+' · 没有符合条件的飞机')
+ else if([11,14].includes(kind))note(r,titles[kind]+' · 没有符合条件的飞机')
 }
 function init(r){
  Object.assign(r,{links:[],ports:four(p=>Array(r.rules.n).fill(p)),planes:four(()=>Array(r.rules.n).fill(-1)),round:0,winner:-1,rolled:null,log:[],due:Date.now()+1500})
@@ -80,13 +80,15 @@ function specialStep(r,p,m){
  r.planes[p][i]=-1
  }else if(kind===12){
  r.links=r.links.filter(l=>l.p!==p||l.i!==i)
- r.links.push({p,i,q,end:r.round+1})
+ r.links.push({p,i,q,end:r.round+(q<p?2:1)})
  }else{
  r.ports[p][i]=q;r.ports[q][j]=p
  }
  note(r,title+' · '+planeName(p,i)+(kind===12?' 跟随'+colors[q]+'方':(kind===11?' 拉来':' 交换了 ')+planeName(q,j)))
  }
- r.selected=null;r.special=false;r.turn=0;r.choices=[]
+ r.selected=null;r.special=false;r.choices=[]
+ if(kind===12)return nextTurn(r,p)
+ r.turn=0
 }
 function strike(r,p,ids,x,messages){
  let revenge=false
@@ -178,6 +180,15 @@ function note(r,msg){r.log=[msg,...r.log.slice(0,4)]}
 function advance(r,p){
  if(r.bonus)return beginRound(r)
  if(r.last===6)return
+ if(affected(r,p,12)){
+ r.choices=specials(r)
+ r.special=r.choices.length>0
+ if(r.special)return
+ note(r,colors[p]+'方没有在途飞机，跳过顺风车')
+ }
+ nextTurn(r,p)
+}
+function nextTurn(r,p){
  if(p<3){r.turn++;return}
  if(r.event.kind!==8)return beginRound(r)
  const best=Math.max(...r.rolls)

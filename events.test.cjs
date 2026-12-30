@@ -18,7 +18,7 @@ for(const d of [-1,54,58]){
  assert.equal(r.planes[1][0],44);assert.equal(r.planes[0][0],-1)
 }
 r.planes[0][0]=1;r.planes[1][0]=1;r.planes[1][1]=1
-round(12);choose(1)
+prepareRide();choose(1)
 r.turn=1;act('roll');act(r.choices.findIndex(m=>m.ids.length===2))
 assert.equal(r.planes[0][0],8)
 round(9);r.planes[2][0]=34;r.turn=1;act('roll');act(0)
@@ -35,7 +35,7 @@ assert.equal(r.planes[0][0],-1);assert.equal(r.planes[1][0],-1);assert.equal(r.p
 
 delete r.ports
 r.planes=[[20,-1,-1,-1],[2,12,-1,-1],[43,-1,-1,-1],[-1,-1,-1,-1]]
-round(12);choose(1)
+prepareRide();choose(1)
 round(4);r.turn=1;r.event.dirs[1]=-1;raw=3
 act('roll');act(r.choices.findIndex(m=>m.ids[0]===1))
 assert.equal(r.planes[0][0],17)
@@ -44,8 +44,8 @@ r.turn=2;r.planes[2][0]=38;r.event.dirs[2]=1
 act('roll');act(0)
 assert.equal(r.planes[1][0],-1)
 assert.equal(r.planes[0][0],17)
-round(12);act(0);act(r.choices.findIndex(m=>m.back));act(r.choices.findIndex(m=>m.skip))
-assert.equal(r.turn,0);assert.equal(r.special,false)
+prepareRide();act(0);act(r.choices.findIndex(m=>m.back));act(r.choices.findIndex(m=>m.skip))
+assert.equal(r.turn,1);assert.equal(r.special,false)
 
 function reset(){
  Object.assign(r,create())
@@ -69,7 +69,7 @@ round(15);r.event.side=1;r.planes[0][0]=16;r.ports[0][0]=0
 act('roll');act(0);assert.equal(r.planes[0][0],-1);assert.equal(r.planes[1][0],-1)
 function ride(kind,d=1,start=10){
  reset();r.planes[0][0]=start;r.planes[1][0]=d
- round(12);choose(1);round(kind);r.turn=1;raw=3
+ prepareRide();choose(1);round(kind);r.turn=1;raw=3
 }
 ride(2);r.event.side=1;act('roll');act(0);assert.equal(r.planes[0][0],13)
 ride(3,1,11);r.planes[0][1]=18;act('roll');act(0);assert.equal(r.planes[0][0],11)
@@ -103,3 +103,33 @@ ride(15,1,24);r.event.side=0;r.planes[0][1]=17
 act('roll');act(0)
 assert.equal(r.planes[1][0],-1);assert.equal(r.planes[0][0],27)
 
+
+function prepareRide(){
+ round(12)
+ assert.equal(r.special,false,'顺风车不能抢在掷骰之前')
+ const previous=raw
+ raw=5;act('roll')
+ act(r.choices.findIndex(m=>m.ids[0]===3&&m.to===0))
+ assert.equal(r.special,true)
+ r.planes[0][3]=-1
+ raw=previous
+}
+reset();round(12);raw=6;act('roll');act(0)
+assert.equal(r.planes[0][0],0);assert.equal(r.special,false);assert.equal(r.turn,0)
+raw=3;act('roll');assert.equal(r.special,false);act(0)
+assert.equal(r.planes[0][0],3);assert.equal(r.special,true);choose(2)
+assert.equal(r.turn,1);assert.equal(r.planes[0][0],3)
+reset();round(12);raw=2;act('roll')
+assert.equal(r.turn,1);assert.equal(r.special,false)
+for(let p=0;p<4;p++){
+ reset();round(12);r.event.side=p;r.turn=p;raw=5
+ act('roll');act(0);assert.equal(r.special,true)
+ const start=r.round,q=(p+1)%4
+ draw=9;choose(q)
+ assert.equal(r.turn,q);assert.equal(r.round,start+Number(p===3))
+ assert.equal(r.links[0].end,r.round+1)
+}
+reset();round(12);r.event.side=2;r.turn=2;act('roll');act(0)
+r.seats[0]={time:Date.now()}
+for(let i=0;i<2;i++){r.due=0;ctx.game.tick(r)}
+assert.equal(r.turn,3);assert.equal(r.links.length,1)

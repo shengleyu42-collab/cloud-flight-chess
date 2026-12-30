@@ -14,7 +14,7 @@ function act(a){r.rolled=null;step(r,r.turn,a)}
 function choose(q,i){act(0);const id=r.choices.findIndex(m=>m.q===q&&m.j===i);assert.ok(id>=0);act(id)}
 r.planes[0][0]=5
 for(const d of [-1,54,58]){
- r.planes[0][0]=5;r.planes[1][0]=d;round(11);choose(1,0)
+ r.planes[0][0]=2;r.planes[1][0]=d;round(11);act('roll');act(0);choose(1,0)
  assert.equal(r.planes[1][0],44);assert.equal(r.planes[0][0],-1)
 }
 r.planes[0][0]=1;r.planes[1][0]=1;r.planes[1][1]=1
@@ -26,7 +26,7 @@ assert.equal(r.planes[0][0],11);assert.equal(r.planes[2][0],-1)
 round(0);assert.equal(r.links.length,0)
 round(13);act('roll');assert.equal(r.choices[0].to,17);assert.equal(r.choices.length,1);act(0);assert.equal(r.turn,1)
 raw=6;act('roll');assert.ok(r.choices.some(m=>m.to===0));act(0);assert.equal(r.turn,1)
-round(14);choose(1,2)
+round(14);raw=2;act('roll');act(0);choose(1,2);round(0);raw=6
 act('roll');act(r.choices.findIndex(m=>m.owner===1))
 assert.equal(r.planes[1][2],0);assert.equal(r.planes[0][1],-1)
 round(15);r.turn=1;r.planes[1][0]=1;r.planes[1][1]=1;r.planes[0][0]=20
@@ -53,7 +53,7 @@ function reset(){
  raw=5
 }
 function swap(){
- reset();round(14);choose(1,0)
+ reset();round(14);raw=2;act('roll');choose(1,0);raw=5
  assert.equal(r.ports[1][0],0)
 }
 swap()
@@ -63,7 +63,7 @@ r.planes[1][1]=1
 assert.ok(options(r,0,5).some(m=>m.owner===1))
 round(7);act('roll');assert.ok(!r.choices.some(m=>m.owner===1))
 round(13);act('roll');assert.ok(r.choices.some(m=>m.owner===1))
-r.planes[0][1]=21;round(11);choose(1,0)
+r.planes[0][1]=18;round(11);raw=3;act('roll');act(0);choose(1,0);raw=5
 assert.equal(r.ports[1][0],1);assert.equal(r.planes[1][0],8)
 round(15);r.event.side=1;r.planes[0][0]=16;r.ports[0][0]=0
 act('roll');act(0);assert.equal(r.planes[0][0],-1);assert.equal(r.planes[1][0],-1)
@@ -133,3 +133,45 @@ reset();round(12);r.event.side=2;r.turn=2;act('roll');act(0)
 r.seats[0]={time:Date.now()}
 for(let i=0;i<2;i++){r.due=0;ctx.game.tick(r)}
 assert.equal(r.turn,3);assert.equal(r.links.length,1)
+
+for(const kind of [11,14])for(let p=0;p<4;p++){
+ reset();round(kind);r.event.side=p;r.turn=p
+ assert.equal(r.special,false)
+ raw=6;act('roll');act(0)
+ assert.equal(r.turn,p);assert.equal(r.special,false)
+ raw=3;act('roll');act(0)
+ assert.equal(r.planes[p][0],3);assert.equal(r.special,true)
+ assert.equal(r.rolls[p],6)
+ act(0);act(r.choices.findIndex(m=>m.back))
+ draw=9;choose((p+1)%4,0)
+ assert.equal(r.turn,(p+1)%4);assert.equal(r.special,false)
+ if(kind===11)assert.equal(r.planes[p][0],-1)
+ else assert.equal(r.ports[p][1],(p+1)%4)
+}
+reset();round(14);raw=2;act('roll')
+assert.equal(r.special,true);act(r.choices.findIndex(m=>m.skip));assert.equal(r.turn,1)
+reset();round(11);raw=2;act('roll')
+assert.equal(r.special,false);assert.equal(r.turn,1)
+const server=require('./server.js')
+for(const kind of [11,12,14])for(let p=0;p<4;p++){
+ const host=server.play({action:'create'})
+ const code=host.code,room=server.rooms.get(code)
+ const players=[host,...Array.from({length:3},()=>server.play({action:'join',code}))]
+ const q=(p+1)%4
+ function send(i,action,rev=room.rev){return server.play({code,token:players[i].token,action,rev})}
+ room.event={kind,side:p,dirs:[1,1,1,1]}
+ room.turn=p;room.last=3;room.rolls[p]=3
+ room.planes[p][0]=2;room.choices=server.options(room,p,3)
+ send(p,0);assert.equal(room.special,true)
+ const rev=room.rev
+ for(let i=0;i<4;i++)if(i!==p){send(i,0);send(i,'roll')}
+ assert.equal(room.rev,rev);assert.equal(room.turn,p)
+ send(p,0);send(p,0,rev);send(q,0)
+ assert.equal(room.rev,rev+1);assert.equal(room.special,true)
+ send(p,0);assert.equal(room.turn,q)
+ send(p,0,rev+1);send(q,'roll',rev+1);send(p,'roll')
+ assert.equal(room.rev,rev+2);assert.equal(room.turn,q)
+ send(q,'roll');assert.equal(room.rev,rev+3);assert.equal(room.rolled.player,q)
+ server.rooms.delete(code)
+}
+

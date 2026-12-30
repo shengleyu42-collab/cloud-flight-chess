@@ -1,0 +1,183 @@
+const http=require('node:http'), crypto=require('node:crypto'),fs=require('node:fs')
+const colors=['红','蓝','绿','黄'],rooms=new Map()
+const four=f=>Array.from({length:4},(_,i)=>f(i))
+const active=(r,p)=>!!r.seats[p]&&Date.now()-r.seats[p].time<15000
+const titles=['平静天空','禁飞','没有门了','鸭梨很大','风暴天气','老司机带带我','疯狂时刻','有点丧','运气大爆发','大脚怪','不幸中的万幸']
+function beginRound(r){
+ const kind=Math.max(0,crypto.randomInt(20)-9)
+ const side=[1,2,3,5,9,10].includes(kind)?crypto.randomInt(4):-1
+ r.event={kind,side,title:titles[kind],dirs:four(()=>kind===4&&crypto.randomInt(2)?-1:1)}
+ r.round++
+ r.last=0
+ r.rolls=four(()=>null)
+ r.turn=0
+ r.bonus=false
+ r.choices=[]
+}
+function init(r){
+ Object.assign(r,{planes:four(()=>Array(r.rules.n).fill(-1)),round:0,winner:-1,log:[],due:Date.now()+1500})
+ beginRound(r)
+}
+const affected=(r,p,k)=>r.event.kind===k&&r.event.side===p
+function dice(k){
+ return k===6?(crypto.randomInt(5)<2?6:5):crypto.randomInt(1,7)
+}
+function enemies(r,p,x){
+ const hits=[]
+ if(!r.rules.hit||x>=52)return hits
+ const radius=affected(r,p,9)?1:0
+ r.planes.forEach((fleet,q)=>{
+ if(q===p)return
+ fleet.forEach((d,i)=>{
+ if(d<0||d>=52)return
+ const gap=Math.abs((d+13*q)%52-(x+13*p)%52)
+ if(Math.min(gap,52-gap)<=radius)hits.push([q,i])
+ })
+ })
+ return hits
+}
+function options(r,p,n){
+ const team=r.planes[p],moves=[]
+ const leader=Math.max(0,...team.filter(d=>d<58))
+ function add(ids,to,action){
+ const label=ids.map(i=>i+1).join('+')+' 号'+(ids.length>1?'编队':'')+action
+ moves.push({ids,to,label})
+ }
+ team.forEach((d,i)=>{
+ if(d===58)return
+ if(r.bonus)return add([i],58,'直达终点')
+ if(!n)return
+ let x,action
+ if(d<0){
+ if(affected(r,p,1)||!r.rules.lift.includes(String(n)))return
+ x=0;action='起飞'
+ if(affected(r,p,5)&&leader>0)add([i],leader,'起飞跟队')
+ }else{
+ const delta=r.event.dirs[p]*n
+ if(d===0&&delta<0)return
+ x=d+delta
+ action=delta>0?'前进 '+n:'后退 '+n
+ if(x<0){x=0;action='退到起点'}
+ if(x>58){x=116-x;action='反弹至 '+x}
+ if(x===58)action='抵达终点'
+ if(r.rules.jump&&!affected(r,p,2)&&x>0&&x<52&&x%4===0&&(delta<0||x<48)){
+ const jump=delta<0?-4:4
+ x+=jump;action+=jump<0?' 后跳 4':' 跳 4'
+ }
+ }
+ const group=team.flatMap((v,j)=>v===d?[j]:[])
+ const occupied=affected(r,p,3)&&x!==58&&team.some((v,j)=>v===x&&j!==i)
+ if(occupied&&x!==d)return
+ if(!occupied)add([i],x,action)
+ if(d>=0&&group.length>1&&i===group[0])add(group,x,action)
+ })
+ return moves
+}
+function note(r,msg){r.log=[msg,...r.log.slice(0,4)]}
+function advance(r,p){
+ if(r.bonus)return beginRound(r)
+ if(r.last===6)return
+ if(p<3){r.turn++;return}
+ if(r.event.kind!==8)return beginRound(r)
+ const best=Math.max(...r.rolls)
+ const tied=r.rolls.flatMap((v,i)=>v===best?[i]:[])
+ r.turn=tied[crypto.randomInt(tied.length)]
+ r.bonus=true
+ r.choices=options(r,r.turn,0)
+ note(r,'首掷 '+r.rolls.join(' / ')+'，'+(tied.length>1?'并列抽中':'最高为')+colors[r.turn]+'方，任选一架直达终点')
+}
+function step(r,p,a){
+ if(p!==r.turn||r.winner>=0)return
+ const team=r.planes[p],name=colors[p]+'方'
+ if(!r.choices.length&&a==='roll'){
+ const raw=r.last=dice(r.event.kind)
+ const n=r.event.kind===7?Math.floor(raw/2):raw
+ const extra=r.rolls[p]!==null
+ if(!extra)r.rolls[p]=raw
+ r.choices=options(r,p,n)
+ note(r,name+(extra?'连投':'掷出')+raw+(raw!==n?' → '+n:'')+(r.choices.length?'':'，无法移动'))
+ }else if(Number.isInteger(a)&&r.choices[a]){
+ const {ids,to,label}=r.choices[a]
+ for(const i of ids)team[i]=to
+ let msg=name+label
+ for(const [q,i] of enemies(r,p,to)){
+ const save=affected(r,q,10),atStart=r.planes[q][i]===0
+ r.planes[q][i]=save?Math.max(0,r.planes[q][i]-1):-1
+ msg+='，'+colors[q]+(i+1)+' 号'+(!save?'回机场':atStart?'已在起点，原地保留':'后退一格')
+ }
+ note(r,msg)
+ r.choices=[]
+ if(team.every(d=>d===58))r.winner=p
+ }else return
+ if(!r.choices.length&&r.winner<0)advance(r,p)
+ r.rev++;r.due=Date.now()+1000
+}
+function tick(r){
+ const p=r.turn
+ if(r.winner>=0||active(r,p)||Date.now()<r.due||!r.seats.some((_,i)=>active(r,i)))return
+ if(!r.choices.length)return step(r,p,'roll')
+ const scores=r.choices.map(({ids,to})=>{
+ const d=r.planes[p][ids[0]]
+ if(r.bonus)return -d
+ return (to===58?200:0)+enemies(r,p,to).length*100+(d<0?60:0)+(to-d)*ids.length
+ })
+ step(r,p,scores.indexOf(Math.max(...scores)))
+}
+function create({n=4,lift='56',jump=true,hit=true}={}){
+ if(![1,2,3,4].includes(n)||!['6','56','246','123456'].includes(lift)||typeof jump!=='boolean'||typeof hit!=='boolean')throw Error('规则无效')
+ const r={rules:{n,lift,jump,hit},seats:four(()=>null),rev:0,seen:Date.now()}
+ init(r)
+ return r
+}
+function play({action,code,token,rules,rev,attempt}){
+ let r=rooms.get(code),p
+ if(attempt!==undefined&&(action==='create'||action==='join')){
+ if(typeof attempt!=='string'||!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(attempt))throw Error('请求标识无效')
+ const candidates=action==='create'?rooms:[[code,r]]
+ for(const [id,room] of candidates){
+ const seat=room?.seats.find(s=>s?.attempt===attempt&&s.action===action)
+ if(seat)return play({action:'resume',code:id,token:seat.token})
+ }
+ }
+ if(action==='create'){
+ if(rooms.size>=300)throw Error('房间已满')
+ do{code=crypto.randomBytes(3).toString('hex').toUpperCase()}while(rooms.has(code))
+ r=create(rules);rooms.set(code,r)
+ }
+ if(!r)throw Error('房间不存在或已过期')
+ if(action==='create'||action==='join'){
+ p=r.seats.findIndex((_,i)=>!active(r,i))
+ if(p<0)throw Error('四个位置都已有人')
+ token=crypto.randomUUID()
+ r.seats[p]={token,time:Date.now(),attempt,action}
+ }else{
+ p=r.seats.findIndex(s=>s&&s.token===token)
+ if(p<0)throw Error('座位已被接管，请重新加入')
+ r.seats[p].time=Date.now()
+ if(action==='leave')r.seats[p]=null
+ else if(rev===r.rev){
+ if(action==='again'&&r.winner>=0){init(r);r.rev++}
+ else step(r,p,action)
+ }
+ }
+ r.seen=Date.now()
+ const {seats,due,seen,...state}=r
+ return {...state,p,code,token,human:four(i=>active(r,i))}
+}
+module.exports={create,step,tick,play,options,beginRound,dice,rooms}
+if(require.main===module||process.env.FLIGHT_START==="1"){
+ setInterval(()=>{for(const [id,r] of rooms)if(Date.now()-r.seen>1800000)rooms.delete(id);else tick(r)},200)
+ const html=fs.readFileSync(__dirname+'/飞行棋.html')
+ http.createServer(async(req,res)=>{
+ res.setHeader('Cache-Control','no-store')
+ if(req.method==='GET'&&req.url==='/')return res.writeHead(200,{'Content-Type':'text/html;charset=utf-8'}).end(html)
+ if(req.method!=='POST'||req.url!=='/play'||req.headers['content-type']!=='application/json')return res.writeHead(404).end()
+ try{
+ let body=''
+ for await(const chunk of req){body+=chunk;if(body.length>1024)return res.writeHead(413).end()}
+ res.setHeader('Content-Type','application/json')
+ res.end(JSON.stringify(play(JSON.parse(body))))
+ }catch(e){res.writeHead(400).end(e.message)}
+ }).listen(18479,'127.0.0.1')
+}
+

@@ -39,15 +39,15 @@ function enemies(r,p,x){
 function options(r,p,n){
  const team=r.planes[p],moves=[]
  const leader=Math.max(0,...team.filter(d=>d<58))
- function add(ids,to,action){
+ function add(ids,to,action,landing){
  const label=ids.map(i=>i+1).join('+')+' 号'+(ids.length>1?'编队':'')+action
- moves.push({ids,to,label})
+ moves.push({ids,to,label,landing})
  }
  team.forEach((d,i)=>{
  if(d===58)return
  if(r.bonus)return add([i],58,'直达终点')
  if(!n)return
- let x,action
+ let x,action,landing
  if(d<0){
  if(affected(r,p,1)||!r.rules.lift.includes(String(n)))return
  x=0;action='起飞'
@@ -61,6 +61,7 @@ function options(r,p,n){
  if(x>58){x=116-x;action='反弹至 '+x}
  if(x===58)action='抵达终点'
  if(r.rules.jump&&!affected(r,p,2)&&x>0&&x<52&&x%4===0&&(delta<0||x<48)){
+ landing=x
  const jump=delta<0?-4:4
  x+=jump;action+=jump<0?' 后跳 4':' 跳 4'
  }
@@ -68,8 +69,8 @@ function options(r,p,n){
  const group=team.flatMap((v,j)=>v===d?[j]:[])
  const occupied=affected(r,p,3)&&x!==58&&team.some((v,j)=>v===x&&j!==i)
  if(occupied&&x!==d)return
- if(!occupied)add([i],x,action)
- if(d>=0&&group.length>1&&i===group[0])add(group,x,action)
+ if(!occupied)add([i],x,action,landing)
+ if(d>=0&&group.length>1&&i===group[0])add(group,x,action,landing)
  })
  return moves
 }
@@ -87,20 +88,21 @@ function advance(r,p){
  note(r,'首掷 '+r.rolls.join(' / ')+'，'+(tied.length>1?'并列抽中':'最高为')+colors[r.turn]+'方，任选一架直达终点')
 }
 function step(r,p,a){
- if(p!==r.turn||r.winner>=0)return
+ if(p!==r.turn||r.winner>=0||(r.rolled&&Date.now()<r.rolled.until))return
  const team=r.planes[p],name=colors[p]+'方'
  if(!r.choices.length&&a==='roll'){
  const raw=r.last=dice(r.event.kind)
+ r.rolled={player:p,value:raw,until:Date.now()+2500}
  const n=r.event.kind===7?Math.floor(raw/2):raw
  const extra=r.rolls[p]!==null
  if(!extra)r.rolls[p]=raw
  r.choices=options(r,p,n)
  note(r,name+(extra?'连投':'掷出')+raw+(raw!==n?' → '+n:'')+(r.choices.length?'':'，无法移动'))
- }else if(Number.isInteger(a)&&r.choices[a]){
- const {ids,to,label}=r.choices[a]
+ }else if(Number.isInteger(a)&&r.choices[a]&&(!r.rolled||Date.now()>=r.rolled.until)){
+ const {ids,to,label,landing}=r.choices[a]
  for(const i of ids)team[i]=to
  let msg=name+label
- for(const [q,i] of enemies(r,p,to)){
+ for(const position of landing===undefined?[to]:[landing,to])for(const [q,i] of enemies(r,p,position)){
  const save=affected(r,q,10),atStart=r.planes[q][i]===0
  r.planes[q][i]=save?Math.max(0,r.planes[q][i]-1):-1
  msg+='，'+colors[q]+(i+1)+' 号'+(!save?'回机场':atStart?'已在起点，原地保留':'后退一格')
@@ -110,7 +112,7 @@ function step(r,p,a){
  if(team.every(d=>d===58))r.winner=p
  }else return
  if(!r.choices.length&&r.winner<0)advance(r,p)
- r.rev++;r.due=Date.now()+1000
+ r.rev++;r.due=Math.max(Date.now()+1000,r.rolled?.until||0)
 }
 function tick(r){
  const p=r.turn

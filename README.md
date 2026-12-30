@@ -9,3 +9,7 @@ node server.js
 ```
 
 浏览器访问 http://127.0.0.1:18479/。服务器需部署在可被玩家访问的主机上才能远程联机。游戏房间保存在服务器内存，重启服务会清空棋局。
+
+Sites 线上版本的 Worker 代码保存在 sites-worker.mjs，需要 Cloudflare D1 的 DB 绑定及对应数据库结构。server.js 是可独立运行的 Node.js 版本，房间保存在内存中。
+
+首次部署 Worker 时，运行 0000_rooms.sql 创建房间数据表。

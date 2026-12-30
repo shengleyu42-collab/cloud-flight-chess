@@ -1,7 +1,12 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>云端飞行棋</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#183657;background:radial-gradient(circle at 80% 10%,#fff,#e3efff 65%,#c7e0fa);font:15px/1.6 system-ui,"Microsoft YaHei";min-height:100vh;display:grid;place-items:center}
-main{width:min(1120px,95vw,calc(88vh + 364px));padding:14px 0}header,.row,label{display:flex;align-items:center;justify-content:space-between;gap:8px}h1{margin:0;font-size:clamp(22px,4vw,32px);letter-spacing:2px}header{margin:0 4px 14px}small,aside p{color:#58718e;font-size:13px}article{display:grid;grid-template-columns:1fr 340px;gap:22px;align-items:start}aside,#board{border-radius:26px;box-shadow:0 12px 36px #1e48721a;background:#ffffffed}aside{padding:22px}svg{display:block;width:100%;touch-action:manipulation}h2{margin:0 0 8px;font-size:22px}label{margin:15px 0}button,input,select{font:inherit;border:0;border-radius:12px;padding:9px 12px;min-width:0;background:#edf3fb;color:inherit}button,select,input[type=checkbox]{cursor:pointer}button{font-weight:700}button:hover{filter:brightness(.94)}button:disabled{opacity:.55;cursor:default}.primary{background:#225de2;color:white;width:100%;font-size:17px;padding:12px}input[type=checkbox]{width:22px;height:22px;accent-color:#225de2}#code{width:55%;text-transform:uppercase}hr{border:0;border-top:1px dashed #c2d2e4;margin:19px 0}#pin{letter-spacing:3px;font-size:22px}#roster{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}.seat{border:2px solid transparent;background:#f3f6fb;padding:6px;border-radius:10px;font-size:13px}#dice{font:54px/1 system-ui}#moves{display:flex;gap:6px;margin-top:10px}#moves button{flex:1;padding:8px 2px}.pick{cursor:pointer;filter:drop-shadow(0 0 3px #163a79)}#err{color:#bb3541}#log{font-size:13px;color:#58718e;margin-top:12px}#log div:first-child{color:#183657;font-weight:bold}details{font-size:13px;margin-top:16px}summary{cursor:pointer}#quit{font-size:12px}#board{overflow:hidden}
+main{width:min(1120px,95vw,calc(88vh + 364px));padding:14px 0}header,.row,label{display:flex;align-items:center;justify-content:space-between;gap:8px}h1{margin:0;font-size:clamp(22px,4vw,32px);letter-spacing:2px}header{margin:0 4px 14px}small,aside p{color:#58718e;font-size:13px}article{display:grid;grid-template-columns:1fr 340px;gap:22px;align-items:start}aside,#board{border-radius:26px;box-shadow:0 12px 36px #1e48721a;background:#ffffffed}aside{padding:22px}svg{display:block;width:100%;touch-action:manipulation}h2{margin:0 0 8px;font-size:22px}label{margin:15px 0}button,input,select{font:inherit;border:0;border-radius:12px;padding:9px 12px;min-width:0;background:#edf3fb;color:inherit}button,select,input[type=checkbox]{cursor:pointer}button{font-weight:700}button:hover{filter:brightness(.94)}button:disabled{opacity:.55;cursor:default}.primary{background:#225de2;color:white;width:100%;font-size:17px;padding:12px}input[type=checkbox]{width:22px;height:22px;accent-color:#225de2}#code{width:55%;text-transform:uppercase}hr{border:0;border-top:1px dashed #c2d2e4;margin:19px 0}#pin{letter-spacing:3px;font-size:22px}#roster{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}.seat{border:2px solid transparent;background:#f3f6fb;padding:6px;border-radius:10px;font-size:13px}#dice{display:inline-flex;align-items:center;justify-content:center;min-width:82px;min-height:60px;border-radius:14px;background:#173b70;color:#fff;font:700 25px/1 system-ui;box-shadow:0 3px 0 #0a2548}#moves{display:flex;gap:6px;margin-top:10px}#moves button{flex:1;padding:8px 2px}.pick{cursor:pointer;filter:drop-shadow(0 0 3px #163a79)}#err{color:#bb3541}#log{font-size:13px;color:#58718e;margin-top:12px}#log div:first-child{color:#183657;font-weight:bold}details{font-size:13px;margin-top:16px}summary{cursor:pointer}#quit{font-size:12px}#board{overflow:hidden;position:relative}
+#board-dice{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;pointer-events:none;text-align:center}
+#board-dice[hidden]{display:none}
+#board-dice .die{width:82px;height:82px;display:grid;place-items:center;background:#fff;color:#183657;border:6px solid var(--team);border-radius:20px;box-shadow:0 5px 24px #0008;font-size:48px;font-weight:800;animation:roll-die .6s ease-out}
+#board-dice .die-label{display:block;margin-top:5px;padding:2px 8px;border-radius:8px;background:#183657;color:white;font-weight:bold}
+@keyframes roll-die{0%{transform:rotate(-220deg) scale(.3)}60%{transform:rotate(20deg) scale(1.1)}100%{transform:rotate(0) scale(1)}}
 @media(max-width:800px){main{max-width:580px}article{grid-template-columns:1fr;gap:12px}aside{padding:16px}header small{font-size:11px}#roster{grid-template-columns:repeat(4,1fr)}.seat{font-size:12px}header{margin-bottom:8px}}
 
 #event{margin-top:12px;padding:11px 14px;border-radius:14px;background:#eaf2ff;color:#234985;font-size:14px}
@@ -27,7 +32,7 @@ details li{margin-bottom:7px}
  #event b{font-size:15px}
  #pin{font-size:18px;letter-spacing:2px}
  #turn{font-size:18px;margin:0}
- #dice{font-size:38px}
+ #dice{font-size:22px;min-width:76px;min-height:50px}
  #moves{margin-top:5px;gap:4px}
  #moves button,#roll,#copy,#quit,#join{min-height:44px;padding:6px}
  #moves button{line-height:1.25;font-size:13px}
@@ -39,7 +44,7 @@ details li{margin-bottom:7px}
 @media(max-width:355px){header small{display:none}#copy{font-size:13px}}
 </style>
 <main><header><h1>✈ 云端飞行棋</h1><small>1–4 人联机　/　空位自动补人机</small></header>
-<article><div id="board"></div><aside>
+<article><div id="board-wrap"><div id="board"></div></div><aside>
 <section id="lobby"><h2>开一局</h2><small>独自出发，或邀请朋友随时接替人机。</small>
 <label>每方飞机<select id="n"><option>4</option><option>3</option><option>2</option><option>1</option></select></label>
 <label>起飞点数<select id="lift"><option value="56">5 或 6</option><option value="6">仅 6</option><option value="246">2、4、6</option><option value="123456">任意点数</option></select></label>
@@ -50,7 +55,7 @@ details li{margin-bottom:7px}
 <div id="event" aria-live="polite"></div><div id="roster"></div><div class="row"><h2 id="turn"></h2><span id="dice"></span></div>
 <button id="roll" class="primary"></button><div id="moves"></div><div id="log"></div><hr><small id="rules"></small></section>
 <div id="err" role="alert"></div>
-<details><summary>玩法说明</summary>掷出指定点数后可从机场进入箭头格。按顺时针前进，绕完一圈进入自己的直道，抵达中央即完成，超出则反弹。四方各完成一次行动算一轮，原始点数为 6 可继续掷，连投沿用本轮事件。同格己方飞机可点击飞机单飞，或选下方编队按钮整队行动。机场、终点不编队。开启跳格时，落在同色外圈格自动跳 4 格一次，起飞和将越过直道入口时除外。开启撞机时，最终落点的对方飞机全部返回机场。最先全部抵达的一方获胜。切到后台或断线 15 秒后人机接管。回到前台时，若座位仍可用会自动恢复。</details>
+<details><summary>玩法说明</summary>掷出指定点数后可从机场进入箭头格。按顺时针前进，绕完一圈进入自己的直道，抵达中央即完成，超出则反弹。四方各完成一次行动算一轮，原始点数为 6 可继续掷，连投沿用本轮事件。同格己方飞机可点击飞机单飞，或选下方编队按钮整队行动。机场、终点不编队。开启跳格时，落在同色外圈格自动跳 4 格一次，起飞和将越过直道入口时除外。开启撞机时，跳格前的落点和跳格后的落点均可撞回对手。最先全部抵达的一方获胜。切到后台或断线 15 秒后人机接管。回到前台时，若座位仍可用会自动恢复。</details>
 <details><summary>趣味事件 · 每轮 50% 触发</summary>每轮最多一个事件，以下各占 5%。指定一方的事件由四方等概率抽取，持续到本轮结束。<ol id="guide"></ol></details></aside></article></main>
 <script>
 const $=id=>document.getElementById(id),C=['#e54857','#3575ec','#089d7e','#e39a13'],names=['红','蓝','绿','黄']
@@ -92,12 +97,21 @@ function board(s){
  }))
  for(const pile of Object.values(piles))pile.forEach(({v,p,i,d},j)=>{
  const id=s.choices.findIndex(m=>m.ids.length===1&&m.ids[0]===i&&(d!==-1||m.to===0||s.bonus))
- const pick=s.turn===s.p&&s.p===p&&id>=0
+ const pick=s.turn===s.p&&s.p===p&&id>=0&&(!s.rolled||Date.now()>=s.rolled.until)
  const cols=Math.ceil(Math.sqrt(pile.length)),k=d<0?1.36:1/cols
  const dx=(j%cols-(cols-1)/2)*36*k,dy=(Math.floor(j/cols)-(Math.ceil(pile.length/cols)-1)/2)*36*k
  group(v,`<g transform="translate(${dx} ${dy}) scale(${k})" ${pick?'class="pick" data-id="'+id+'"':''}><circle r="17" fill="white" stroke="${pick?'#142747':C[p]}" stroke-width="${pick?4:2}"/><path fill="${C[p]}" d="M0 -15 Q3 -14 3 -5 L14 3 V6 L3 3 L2 9 L6 12 V14 L0 12 L-6 14 V12 L-2 9 L-3 3 L-14 6 V3 L-3 -5 Q-3 -14 0 -15"/><circle cx="12" cy="11" r="8" fill="#173252"/><g transform="translate(12 11)">${label(i+1,11)}</g></g>`)
  })
- $('board').innerHTML=out+'</svg>'
+ $('board').innerHTML=out+'</svg><div id="board-dice" hidden><div class="die"></div><span class="die-label"></span></div>'
+ if(s.rolled&&Date.now()<s.rolled.until){
+ const popup=$('board-dice')
+ popup.style.setProperty('--team',C[s.rolled.player])
+ popup.querySelector('.die').textContent=s.rolled.value
+ popup.querySelector('.die-label').textContent=names[s.rolled.player]+'方 · '+s.rolled.value+' 点'
+ popup.hidden=false
+ const remaining=s.rolled.until-Date.now()
+ setTimeout(()=>{if(popup.isConnected){popup.hidden=true;cache='';render(s)}},remaining)
+ }
 }
 function preview(){board({planes:C.map(()=>Array(+$('n').value).fill(-1)),choices:[]})}
 preview();$('n').onchange=preview
@@ -111,12 +125,12 @@ function render(s){
  $('event').className=e.kind?'special':''
  $('event').innerHTML='<b>第 '+s.round+' 轮 · '+e.title+(e.side<0?'':' · '+names[e.side]+'方')+'</b>'+effects[e.kind][1]
  $('roster').innerHTML=C.map((c,i)=>`<div class="seat" style="border-color:${s.turn===i?c:'transparent'}"><b style="color:${c}">● ${names[i]}</b> ${i===s.p?'你':s.human[i]?'玩家':'人机'}　${s.planes[i].filter(x=>x===58).length}/${s.rules.n}<span>首掷 ${s.rolls[i]??'–'} ${e.kind===4?(e.dirs[i]>0?'↑ 前进':'↓ 后退'):''}</span></div>`).join('')
- let mine=s.p===s.turn,end=s.winner>=0
+ let mine=s.p===s.turn,end=s.winner>=0,rolling=!!s.rolled&&Date.now()<s.rolled.until
  $('turn').textContent=end?names[s.winner]+'方获胜！':s.bonus?names[s.turn]+'方选直达飞机':mine?'轮到你了':names[s.turn]+'方行动中'
- $('dice').textContent=s.last?'⚀⚁⚂⚃⚄⚅'[s.last-1]:'–'
+ $('dice').textContent=s.rolled?'🎲 '+names[s.rolled.player]+' '+s.rolled.value+' 点':'🎲 —'
  $('roll').textContent=end?'再来一局':!mine?'等待对方行动':s.choices.length?(s.bonus?'选择飞机直达终点':'请选择行动'):s.rolls[s.turn]!==null?'再掷一次':'掷骰子'
- $('roll').disabled=!end&&(!mine||s.choices.length>0)
- $('moves').innerHTML=mine?s.choices.map((m,i)=>`<button class="${m.ids.length>1?'group':''}" data-id="${i}">${m.label}</button>`).join(''):''
+ $('roll').disabled=!end&&(!mine||s.choices.length>0||rolling)
+ $('moves').innerHTML=mine&&!rolling?s.choices.map((m,i)=>`<button class="${m.ids.length>1?'group':''}" data-id="${i}">${m.label}</button>`).join(''):''
  $('log').innerHTML=s.log.map(t=>'<div>'+t+'</div>').join('')
  const r=s.rules
  $('rules').textContent='每方 '+r.n+' 架 · '+(r.lift.length===6?'任意点数':r.lift.split('').join('/'))+' 起飞 · 跳格'+(r.jump?'开':'关')+' · 撞机'+(r.hit?'开':'关')

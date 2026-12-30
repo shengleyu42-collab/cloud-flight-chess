@@ -84,7 +84,7 @@ const effects=[
 $('guide').innerHTML=effects.slice(1).map(([t,d])=>'<li><b>'+t+'</b> '+d+'</li>').join('')
 let state,busy=false,pending,timer,cache='',serverOffset=0
 const gameTime=()=>Date.now()+serverOffset
-function board(s){
+function board(s,rolling=false){
  let out='<svg viewBox="-30 -30 620 620" xmlns="http://www.w3.org/2000/svg">'
  function group([x,y],body){out+='<g transform="translate('+x*40+' '+y*40+')">'+body+'</g>'}
  function label(t,size,fill='#fff'){return `<text text-anchor="middle" y="${size*.35}" font-size="${size}" font-weight="bold" fill="${fill}">${t}</text>`}
@@ -107,26 +107,27 @@ function board(s){
  }))
  for(const pile of Object.values(piles))pile.forEach(({v,p,i,d},j)=>{
  const id=s.choices.findIndex(m=>(m.owner??s.p)===p&&m.ids.length===1&&m.ids[0]===i&&(s.special||d!==-1||m.to===0||s.bonus)||m.q===p&&m.j===i)
- const pick=s.turn===s.p&&id>=0&&(!s.rolled||gameTime()>=s.rolled.until)
+ const pick=s.turn===s.p&&id>=0&&!rolling
  const cols=Math.ceil(Math.sqrt(pile.length)),k=d<0&&cols===1?1.36:1/cols
  const dx=(j%cols-(cols-1)/2)*36*k,dy=(Math.floor(j/cols)-(Math.ceil(pile.length/cols)-1)/2)*36*k
  group(v,`<g transform="translate(${dx} ${dy}) scale(${k})" ${pick?'class="pick" data-id="'+id+'"':''}><circle r="17" fill="white" stroke="${pick?'#142747':C[p]}" stroke-width="${pick?4:2}"/><path fill="${C[p]}" d="M0 -15 Q3 -14 3 -5 L14 3 V6 L3 3 L2 9 L6 12 V14 L0 12 L-6 14 V12 L-2 9 L-3 3 L-14 6 V3 L-3 -5 Q-3 -14 0 -15"/><circle cx="12" cy="11" r="8" fill="#173252"/><g transform="translate(12 11)">${label(i+1,11)}</g></g>`)
  })
  $('board').innerHTML=out+'</svg><div id="board-dice" hidden><div class="die"></div><span class="die-label"></span></div>'
- if(s.rolled&&gameTime()<s.rolled.until){
+ if(rolling){
  const popup=$('board-dice')
  popup.style.setProperty('--team',C[s.rolled.player])
  popup.querySelector('.die').textContent=s.rolled.value
  popup.querySelector('.die-label').textContent=names[s.rolled.player]+'方 · '+s.rolled.value+' 点'
  popup.hidden=false
- const remaining=s.rolled.until-gameTime()
+ const remaining=Math.max(0,s.rolled.until-gameTime())
  setTimeout(()=>{if(popup.isConnected){popup.hidden=true;cache='';render(s)}},remaining)
  }
 }
 function preview(){board({planes:C.map(()=>Array(+$('n').value).fill(-1)),choices:[]})}
 preview();$('n').onchange=preview
 function render(s){
- const key=JSON.stringify(s)
+ const rolling=!!s.rolled&&gameTime()<s.rolled.until
+ const key=JSON.stringify([s,rolling])
  if(cache===key)return
  cache=key
  $('lobby').hidden=true;$('game').hidden=false
@@ -137,7 +138,7 @@ function render(s){
  for(const l of s.links||[])$('event').innerHTML+='<br>顺风车 · '+names[l.p]+(l.i+1)+' 号跟随'+names[l.q]+'方，至第 '+l.end+' 轮末'
  if(s.special)$('event').innerHTML+='<br>'+names[s.turn]+'方'+(s.selected==null?'先选己方飞机':'已选 '+(s.selected+1)+' 号，请选'+(e.kind===12?'对方阵营':'对方飞机'))
  $('roster').innerHTML=C.map((c,i)=>`<div class="seat" style="border-color:${s.turn===i?c:'transparent'}"><b style="color:${c}">● ${names[i]}</b> ${i===s.p?'你':s.human[i]?'玩家':'人机'}　${s.planes[i].filter(x=>x===58).length}/${s.rules.n}<span>首掷 ${s.rolls[i]??'–'} ${e.kind===4?(e.dirs[i]>0?'↑ 前进':'↓ 后退'):''}</span></div>`).join('')
- let mine=s.p===s.turn,end=s.winner>=0,rolling=!!s.rolled&&gameTime()<s.rolled.until
+ let mine=s.p===s.turn,end=s.winner>=0
  $('turn').textContent=end?names[s.winner]+'方获胜！':s.special?names[s.turn]+'方选择事件目标':s.bonus?names[s.turn]+'方选直达飞机':mine?'轮到你了':names[s.turn]+'方行动中'
  $('dice').textContent=s.rolled?names[s.rolled.player]+'方 '+s.rolled.value+' 点':'等待掷骰';
  $('dice').style.setProperty('--dice-color',s.rolled?C[s.rolled.player]:'#9eafc5')
@@ -148,7 +149,7 @@ function render(s){
  $('log').innerHTML=s.log.map(t=>'<div>'+t+'</div>').join('')
  const r=s.rules
  $('rules').textContent='每方 '+r.n+' 架 · '+(r.lift.length===6?'任意点数':r.lift.split('').join('/'))+' 起飞 · 跳格'+(r.jump?'开':'关')+' · 撞机'+(r.hit?'开':'关')
- board(s)
+ board(s,rolling)
 }
 function saveSeat(s){
  try{

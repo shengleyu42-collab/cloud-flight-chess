@@ -42,10 +42,15 @@ details li{margin-bottom:7px}
  .seat{padding:3px}
 }
 @media(max-width:355px){header small{display:none}#copy{font-size:13px}}
+#turn{min-width:0;overflow-wrap:anywhere}
+#nickname{width:65%;font-size:16px}
+.seat{min-width:0}
+#roster .nickname{font-weight:700;overflow-wrap:anywhere;unicode-bidi:isolate}
 </style>
 <main><header><h1>✈ 云端飞行棋</h1><small>1–4 人联机　/　空位自动补人机</small></header>
 <article><div id="board-wrap"><div id="board"></div></div><aside>
 <section id="lobby"><h2>开一局</h2><small>独自出发，或邀请朋友随时接替人机。</small>
+<label>玩家昵称<input id="nickname" autocomplete="nickname" maxlength="12" placeholder="选填，最多 12 个字符"></label>
 <label>每方飞机<select id="n"><option>4</option><option>3</option><option>2</option><option>1</option></select></label>
 <label>起飞点数<select id="lift"><option value="56">5 或 6</option><option value="6">仅 6</option><option value="246">2、4、6</option><option value="123456">任意点数</option></select></label>
 <label>同色跳 4 格<input id="jump" type="checkbox" checked></label><label>撞回对手<input id="hit" type="checkbox" checked></label>
@@ -137,9 +142,12 @@ function render(s){
  $('event').innerHTML='<b>第 '+s.round+' 轮 · '+e.title+(e.side<0?'':' · '+names[e.side]+'方')+'</b>'+effects[e.kind][1]
  for(const l of s.links||[])$('event').innerHTML+='<br>顺风车 · '+names[l.p]+(l.i+1)+' 号跟随'+names[l.q]+'方，至第 '+l.end+' 轮末'
  if(s.special)$('event').innerHTML+='<br>'+names[s.turn]+'方'+(s.selected==null?'先选己方飞机':'已选 '+(s.selected+1)+' 号，请选'+(e.kind===12?'对方阵营':'对方飞机'))
- $('roster').innerHTML=C.map((c,i)=>`<div class="seat" style="border-color:${s.turn===i?c:'transparent'}"><b style="color:${c}">● ${names[i]}</b> ${i===s.p?'你':s.human[i]?'玩家':'人机'}　${s.planes[i].filter(x=>x===58).length}/${s.rules.n}<span>首掷 ${s.rolls[i]??'–'} ${e.kind===4?(e.dirs[i]>0?'↑ 前进':'↓ 后退'):''}</span></div>`).join('')
+ const player=i=>s.human[i]?s.nicknames?.[i]||'':''
+ const nickname=i=>player(i).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+ $('roster').innerHTML=C.map((c,i)=>`<div class="seat" style="border-color:${s.turn===i?c:'transparent'}"><b style="color:${c}">● ${names[i]}</b> ${i===s.p?'你':s.human[i]?'玩家':'人机'}　${s.planes[i].filter(x=>x===58).length}/${s.rules.n}${player(i)?'<span class="nickname">'+nickname(i)+'</span>':''}<span>首掷 ${s.rolls[i]??'–'} ${e.kind===4?(e.dirs[i]>0?'↑ 前进':'↓ 后退'):''}</span></div>`).join('')
  let mine=s.p===s.turn,end=s.winner>=0
- $('turn').textContent=end?names[s.winner]+'方获胜！':s.special?names[s.turn]+'方选择事件目标':s.bonus?names[s.turn]+'方选直达飞机':mine?'轮到你了':names[s.turn]+'方行动中'
+ const who=i=>names[i]+'方'+(player(i)?'（'+player(i)+'）':'')
+ $('turn').textContent=end?who(s.winner)+'获胜！':s.special?who(s.turn)+'选择事件目标':s.bonus?who(s.turn)+'选直达飞机':mine?'轮到你了':who(s.turn)+'行动中'
  $('dice').textContent=s.rolled?names[s.rolled.player]+'方 '+s.rolled.value+' 点':'等待掷骰';
  $('dice').style.setProperty('--dice-color',s.rolled?C[s.rolled.player]:'#9eafc5')
  $('roll').textContent=end?'再来一局':!mine?'等待对方行动':s.special?'请选择事件目标或放弃':s.choices.length?(s.bonus?'选择飞机直达终点':'请选择行动'):s.rolls[s.turn]!==null?'再掷一次':'掷骰子'
@@ -172,6 +180,7 @@ async function request(action,extra={},retry=true){
  try{
  const data={code:state?.code,token:state?.token,rev:state?.rev,action,...extra}
  if(action==='create'||action==='join'){
+ data.nickname=String($('nickname').value||'').trim()
  const key=JSON.stringify(data)
  if(entry?.key!==key)entry={key,id:crypto.randomUUID()}
  data.attempt=entry.id

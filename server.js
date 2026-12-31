@@ -265,7 +265,7 @@ function create({n=4,lift='56',jump=true,hit=true}={}){
  init(r)
  return r
 }
-function play({action,code,token,rules,rev,attempt}){
+function play({action,code,token,rules,rev,attempt,nickname}){
  let r=rooms.get(code),p
  if(attempt!==undefined&&(action==='create'||action==='join')){
  if(typeof attempt!=='string'||!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(attempt))throw Error('请求标识无效')
@@ -285,7 +285,8 @@ function play({action,code,token,rules,rev,attempt}){
  p=r.seats.findIndex((_,i)=>!active(r,i))
  if(p<0)throw Error('四个位置都已有人')
  token=crypto.randomUUID()
- r.seats[p]={token,time:Date.now(),attempt,action}
+ const name=typeof nickname==='string'?Array.from(nickname.replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,'').trim()).slice(0,12).join(''):''
+ r.seats[p]={token,time:Date.now(),attempt,action,nickname:name}
  }else{
  p=r.seats.findIndex(s=>s&&s.token===token)
  if(p<0)throw Error('座位已被接管，请重新加入')
@@ -298,7 +299,8 @@ function play({action,code,token,rules,rev,attempt}){
  }
  r.seen=Date.now()
  const {seats,due,seen,...state}=r
- return {...state,p,code,token,human:four(i=>active(r,i))}
+ const human=four(i=>active(r,i))
+ return {...state,p,code,token,human,nicknames:four(i=>human[i]?seats[i].nickname||'':'')}
 }
 module.exports={create,step,tick,play,options,beginRound,dice,rooms}
 if(require.main===module||process.env.FLIGHT_START==="1"){

@@ -140,6 +140,7 @@ function follow(r,q,legs,messages){
 
 function options(r,p,n,lift=n){
  const team=r.planes[p],moves=[]
+ const stranded=team.every((d,i)=>d===58||(d<0&&airport(r,p,i)!==p))
  const leader=Math.max(0,...team.filter(d=>d<58))
  function add(ids,to,action,landing,bounce){
  const label=ids.map(i=>i+1).join('+')+' 号'+(ids.length>1?'编队':'')+action
@@ -148,11 +149,13 @@ function options(r,p,n,lift=n){
  team.forEach((d,i)=>{
  if(d===58)return
  if(r.bonus)return add([i],58,'直达终点')
- if(!n||d<0&&airport(r,p,i)!==p)return
+ if(!n)return
  let x,action,landing,bounce
  if(d<0){
- if(affected(r,p,1)||!r.rules.lift.includes(String(lift)))return
- x=0;action='起飞'
+ const host=airport(r,p,i)
+ if(host!==p&&!stranded)return
+ if(affected(r,host,1)||!r.rules.lift.includes(String(lift)))return
+ x=0;action=host===p?'起飞':'从'+colors[host]+'方机场保护起飞'
  if(affected(r,p,5)&&leader>0)add([i],leader,'起飞跟队')
  }else{
  const delta=r.event.dirs[p]*n
